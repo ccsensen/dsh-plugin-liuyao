@@ -1,0 +1,244 @@
+[
+  {
+    "name": "liuyao_calculate_v2",
+    "description": "新问先起卦再解卦。手工六爻按自下而上的原值传 manual 和 line_values；填写 datetime、context.matter_scope 和事项 matter。明确要求起多次卦作比较时，每次独立起卦并分别保留盘号。同一卦看多个事件只起一次。起卦结果分页时，用 source_record 作 record_id 调 liuyao__result_read 读取 /chart_id，取返回的值作原盘号。读取卦盘目录用默认分页，不传 limit 或 selection。追问、调整分析重点或分析失败都沿用原盘。用户明确要求多次起卦、重起或另问独立新事时另起。具体事项用 specific_matter。人生、阶段或多年走势的泛问不主动起问事盘。只有用户在本轮点名并明确要求用本体系来看，才用 life_general 起此刻关注盘，每轮最多一张。只答此刻关注的这件事，不作人生领域或年度证据。起卦 timing_candidates 只供核对历法，不授权结果日期。{{reading:timing_scope}}机构统一发布时填 official_release，正文写「以官方公布为准」，不从盘上推日期或判断会不会推迟。求测者说过的时间点照实填入 context.timing.stated_timeframe。候选表里的规则名、依据层级和「平台约定」供你核对，写给用户时用自然的话，不照搬这些词。取法与参数示例见本体系技能。 大结果以liuyao__result_read续读，失败不能当成成功。有本课号时直接按原号查证，尚未起课且需要本课依据时先起课。调用 knowledge__collect_evidence，system 填 liuyao，chart_ref 填原 chart_id 和起课事项原文 matter。同一时辰换事项须用对应课号。未绑定本课只作方法材料；书中相反说法并列，注明出处和各自条件。",
+    "inputSchema": {
+      "properties": {
+        "mode": {
+          "enum": [
+            "manual",
+            "random"
+          ],
+          "type": "string"
+        },
+        "datetime": {
+          "description": "已知起课地钟面或带偏移的日期时间；省略取本次调用时刻。",
+          "type": "string"
+        },
+        "timezone": {
+          "description": "已确认的起课地 IANA 时区。只报偏移时省略；两者皆缺按北京时间。",
+          "type": "string"
+        },
+        "line_values": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "entropy_hex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day_boundary": {
+          "const": "zi_chu_23_v1",
+          "default": "zi_chu_23_v1",
+          "type": "string"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "matter_scope"
+          ],
+          "properties": {
+            "matter_scope": {
+              "type": "string",
+              "description": "具体事项填 specific_matter。泛问仅在用户本轮点名本体系时填 life_general，每轮最多一张。",
+              "enum": [
+                "specific_matter",
+                "life_general"
+              ]
+            },
+            "user_request_quote": {
+              "type": "string",
+              "description": "life_general 必填，逐字摘录本轮用户原话中明确要求用本体系来看的句子。",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "timing": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "应期输入。有已知的日程、用户时间框或取用标记时按实填写。",
+              "properties": {
+                "schedule_type": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "official_release",
+                    "counterparty_decision"
+                  ],
+                  "description": "none 无已知日程类型；official_release 机构统一发布；counterparty_decision 对方个案决定。"
+                },
+                "official_schedule": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "已公布的官方日程原话。未知时省略。"
+                },
+                "stated_timeframe": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "required": [
+                    "quote",
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "quote": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 120,
+                      "description": "逐字摘录本轮用户原话或同一事项已核验的时间原话，至少两个字。起止时刻必须就是这句原话所指的时间。"
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "含 UTC 偏移的 ISO 时间。"
+                    },
+                    "end": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "含 UTC 偏移的 ISO 时间。"
+                    }
+                  }
+                },
+                "pace": {
+                  "type": "string",
+                  "enum": [
+                    "near",
+                    "far",
+                    "unknown"
+                  ],
+                  "description": "near 近事，如寻物或等消息；far 远事；unknown 未知。"
+                },
+                "focus": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "取用神、类神的可选标记为父母、兄弟、子孙、妻财、官鬼、世、应。"
+                }
+              }
+            },
+            "subject_label": {
+              "type": "string",
+              "description": "所问之人的称呼，如“本人”“母亲”或用户给的名字，用于标注本盘；代人问事时写被问的人，不写提问者。",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "matter": {
+              "type": "string",
+              "description": "本次所问的具体事项，一句话概括用户原话（如“十月内项目资料能否按时完成”），不写盘面结论。",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "subject_id": {
+              "type": "string",
+              "description": "所问之人的档案号（已保存档案的 id），或本次对话中的人物编号（person-…）。不知道就省略，不要编造。问事类体系遇到未存档的人物编号时按临时人物起课，不关联档案。",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        },
+        "offset": {
+          "type": "string",
+          "description": "可选的当地民用 UTC 偏移，例如 -04:00"
+        },
+        "fold": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "钟点重复时，0 选第一次，1 选第二次"
+        }
+      },
+      "required": [
+        "mode",
+        "context"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "liuyao_calculate_v2DictOutput"
+    },
+    "system": "liuyao",
+    "rawName": "liuyao_calculate_v2",
+    "operation": "liuyao_calculate_v2"
+  },
+  {
+    "name": "liuyao_analyze_v2",
+    "description": "新问尚无盘先用 liuyao_calculate_v2 起卦，禁止填 pending 或猜盘号。解卦参数错误时只修正参数，在同一已核实的 chart_id 上重试解卦。分页先续读 /chart_id，不能用 source_record 代替。非官方应期已知事件与期限时，首问和要求再核对时间的追问均在本轮按所问事件各请求一次 timing_candidates，不能只读上轮结果。核实日期时在 parameters.timing_candidates 中按已知信息填 event_condition 和 window_end。信息不全时可先分析原盘，不补造日期。事件有原文就逐字摘录，不增删或改写。本轮已返回 timing_effects 就不再为该事件单查应期，未授权也停止。先看 additional_analysis.analysis.timing_effects，附加分析分页时用 additional_analysis_ref.record_id 读取 /additional_analysis/analysis/timing_effects，省略 limit 和 selection。原始日期不能作为事项日期授权。日期由服务端按 timing_effects 逐事项逐爻列出，正文不自行列日期。按返回阶段区分条件解除、事项推进和可能结果。未授权时也不推断相对时段。取伏神请求 use_candidates，按 hidden_effects 核飞伏生克、效力和解除条件。按 moving_effects 逐动位核回头生克与进退神，静位重排不另算。静爻受日冲按 day_clash_effects 区分暗动、日破与待判断。旬空、月破按 void_break_effects 核当前作用、恢复条件与余下制约。分析元神、忌神、仇神时同时请求 use_candidates 和 strength_factors，按 role_effects 核实作用条件。用神两现时请求 use_candidates，按 candidate_comparisons 逐爻说明取舍，参考顺位不能替代原盘裁决。先分清替谁问与具体问什么。问老师本人用 parameters.focus_target=teacher，问所授知识用 teaching，焦点不清先澄清。按既有原盘分析所问事项，回答范围见 answer_scope。完整用法见技能。 大结果以liuyao__result_read续读，失败不能当成成功。起卦 timing_candidates 只供核对历法，不授权结果日期。{{reading:timing_scope}}机构统一发布时填 official_release，正文写「以官方公布为准」，不从盘上推日期或判断会不会推迟。求测者说过的时间点照实填入 context.timing.stated_timeframe。候选表里的规则名、依据层级和「平台约定」供你核对，写给用户时用自然的话，不照搬这些词。",
+    "inputSchema": {
+      "properties": {
+        "analyses": {
+          "items": {
+            "enum": [
+              "hexagram",
+              "line_relations",
+              "use_candidates",
+              "strength_factors",
+              "timing_candidates"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "properties": {
+            "focus_target": {
+              "type": ["string", "null"],
+              "enum": ["teacher", "teaching", "counterparty", "payment", "job_offer", "document", "", null],
+              "description": "本次单一关注点，依次为老师本人、所授知识、交易对方态度、回款、录用、文书。不指定时请省略，null 和空字符串按未指定处理。仅用于取用、旺衰或应期。自占或代占仍填在对应 use_context.professional.subject，代占保留 roles 中的关系。"
+            }
+          },
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "chart_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "chart_id",
+        "analyses",
+        "parameters"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "liuyao_analyze_v2DictOutput"
+    },
+    "system": "liuyao",
+    "rawName": "liuyao_analyze_v2",
+    "operation": "liuyao_analyze_v2"
+  }
+]
